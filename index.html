@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Furniture Billing</title>
+<link rel="icon" href="data:,">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#faf9f6;--fg:#1c1c1c;--mut:#6b6b6b;--card:#fff;--bd:#e2ded6;--ac:#1f4e79;--acfg:#fff;--blue:#dbe9f6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16181b;--fg:#ececec;--mut:#9a9a9a;--card:#1f2226;--bd:#33373d;--ac:#7fb0e0;--acfg:#0d1b2a;--blue:#26384a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#16181b;--fg:#ececec;--mut:#9a9a9a;--card:#1f2226;--bd:#33373d;--ac:#7fb0e0;--acfg:#0d1b2a;--blue:#26384a;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{max-width:760px;margin:0 auto;padding:12px 12px 90px}
+input,select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:11px 10px;min-height:46px;max-width:100%}
+input{width:100%}button{cursor:pointer}
+.pri{background:var(--ac);color:var(--acfg);border-color:var(--ac);font-weight:600}
+.big{display:block;width:100%;margin:12px 0;padding:18px;font-size:18px}
+.top{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:10px 0}
+.card input{margin:4px 0}
+.addsec{display:flex;gap:8px}.addsec button{width:54px;font-size:24px}
+.sec h3{margin:0;display:flex;justify-content:space-between;align-items:center;background:var(--blue);padding:8px 10px;border-radius:10px}
+.row{border-bottom:1px dashed var(--bd);padding:10px 0;display:grid;grid-template-columns:1fr 1fr 70px;gap:6px;align-items:end}
+.row .nm{grid-column:1/-1}
+.m{display:flex;gap:4px}.m input{min-width:0}.m select{padding:11px 2px;width:62px}
+label{font-size:12px;color:var(--mut);display:block}
+.out{font-weight:600;padding:12px 0}
+.x{border-color:transparent;background:none;color:var(--mut)}
+.sum div{display:flex;justify-content:space-between;padding:5px 0}.sum input{width:130px;text-align:right}
+.gt{font-size:20px;font-weight:700;border-top:2px solid var(--fg);margin-top:6px;padding-top:8px!important}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--bd);display:flex;gap:8px;max-width:760px;margin:0 auto}
+.bar button{flex:1}
+.hi{display:flex;justify-content:space-between;gap:8px;align-items:center}.hi small{color:var(--mut)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:20px;display:none;z-index:9;max-width:90%}
+.tiny{color:var(--mut);font-size:13px}
+</style></head><body>
+<div id="app"></div><div id="toast"></div>
+<script>
+const F={mm:0.00328084,cm:0.0328084,in:0.0833333,ft:1,m:3.28084},U=Object.keys(F);
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(v);return isFinite(n)&&n>0?n:0};
+const calc=r=>{const s=num(r.m1)*F[r.u1]*num(r.m2)*F[r.u2]*num(r.q);return{s,t:s*num(r.rate)}};
+const money=n=>n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const sq=n=>n.toLocaleString('en-IN',{maximumFractionDigits:2});
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3200)};
+let idb,S={name:'ANUJ FURNITURE',addr:'',phone:'',gst:'',logo:''},bill=null;
+const open=()=>new Promise(res=>{try{const r=indexedDB.open('afbill',1);r.onupgradeneeded=()=>{r.result.createObjectStore('bills',{keyPath:'no'});r.result.createObjectStore('kv')};r.onsuccess=()=>{idb=r.result;res()};r.onerror=()=>res()}catch(e){res()}});
+const tx=(st,m,fn)=>new Promise(res=>{if(!idb)return res();try{const q=fn(idb.transaction(st,m).objectStore(st));q.onsuccess=()=>res(q.result);q.onerror=()=>res()}catch(e){res()}});
+const newBill=async()=>{const n=((await tx('kv','readonly',s=>s.get('seq')))||0)+1;const d=new Date();
+ return{no:'B-'+String(n).padStart(4,'0'),seq:n,date:d.toISOString().slice(0,10),cn:'',cp:'',ca:'',secs:[],ex:'',ds:''}};
+const row=()=>({item:'',u1:'ft',m1:'',u2:'ft',m2:'',q:'1',rate:''});
+const dmy=iso=>iso.split('-').reverse().join('/');
+function totals(b){let q=0,s=0,t=0;b.secs.forEach(x=>x.rows.forEach(r=>{const c=calc(r);q+=c.s?num(r.q):0;s+=c.s;t+=c.t}));
+ const ex=num(b.ex),ds=num(b.ds);return{q,s,t,ex,ds,g:t+ex-ds}}
+function go(v,a){({home:rHome,bill:rBill,hist:rHist,set:rSet})[v](a);scrollTo(0,0)}
+function rHome(){app.innerHTML=`<h2 style="margin:8px 0 0">${esc(S.name)}</h2><p class=tiny>Billing</p>
+<button class="big pri" onclick="startBill()">Create New Bill</button>
+<button class=big onclick="go('hist')">Bill History</button>
+<button class=big onclick="go('set')">Business Settings</button>`}
+async function startBill(){bill=await newBill();go('bill')}
+function opts(sel){return U.map(u=>`<option ${u==sel?'selected':''}>${u}</option>`).join('')}
+function rowH(r,i,j){const c=calc(r),k=`data-s=${i} data-r=${j}`;
+ return`<div class=row><input class=nm placeholder="Item name (optional)" ${k} data-f=item value="${esc(r.item)}">
+ <div><label>Measurement 1</label><div class=m><input type=number min=0 step=any inputmode=decimal placeholder=0 ${k} data-f=m1 value="${esc(r.m1)}"><select ${k} data-f=u1>${opts(r.u1)}</select></div></div>
+ <div><label>Measurement 2</label><div class=m><input type=number min=0 step=any inputmode=decimal placeholder=0 ${k} data-f=m2 value="${esc(r.m2)}"><select ${k} data-f=u2>${opts(r.u2)}</select></div></div>
+ <div><label>QTY</label><input type=number min=0 step=any inputmode=decimal ${k} data-f=q value="${esc(r.q)}"></div>
+ <div><label>Sqft</label><div class=out id="sq-${i}-${j}">${sq(c.s)}</div></div>
+ <div><label>Rate (₹)</label><input type=number min=0 step=any inputmode=decimal placeholder=0 ${k} data-f=rate value="${esc(r.rate)}"></div>
+ <div><label>Total (₹)</label><div class=out id="tt-${i}-${j}">${money(c.t)}</div></div>
+ <button class=x title="Delete row" onclick="delRow(${i},${j})">🗑</button></div>`}
+function secH(s,i){return`<div class="card sec"><h3><span>${esc(s.name)}</span><button class=x title="Remove section" onclick="delSec(${i})">🗑</button></h3>${s.rows.map((r,j)=>rowH(r,i,j)).join('')}
+ <button style="margin-top:8px;width:100%" onclick="addRow(${i})">＋ Add measurement row</button></div>`}
+function sumH(){const t=totals(bill);return`<div class="card sum" id=sum>
+ <div><span>Total quantity</span><b>${sq(t.q)}</b></div><div><span>Total square feet</span><b>${sq(t.s)}</b></div>
+ <div><span>Subtotal</span><b>₹${money(t.t)}</b></div>
+ <div><span>Additional charges</span><input type=number min=0 step=any inputmode=decimal data-k=ex value="${esc(bill.ex)}" placeholder=0></div>
+ <div><span>Discount</span><input type=number min=0 step=any inputmode=decimal data-k=ds value="${esc(bill.ds)}" placeholder=0></div>
+ <div class=gt><span>Grand Total</span><span>₹${money(t.g)}</span></div></div>`}
+function rBill(){const b=bill;app.innerHTML=`<div class=top><button onclick="go('home')">←</button><b>${esc(b.no)}</b><span>${dmy(b.date)}</span></div>
+<div class=card><input placeholder="Customer Name" data-k=cn value="${esc(b.cn)}"><input type=tel placeholder="Customer Phone Number" data-k=cp value="${esc(b.cp)}"><input placeholder="Customer Address" data-k=ca value="${esc(b.ca)}"></div>
+<div class=addsec><input id=sn placeholder="Enter Work Section" list=sl><button class=pri onclick="addSec()">+</button></div>
+<datalist id=sl>${['Kitchen','Bedroom','Hall','Wardrobe','TV Unit','Bathroom','Other'].map(x=>`<option>${x}</option>`).join('')}</datalist>
+${b.secs.map(secH).join('')}${sumH()}
+<div class=bar><button class=pri onclick="gen('save')">Save &amp; Download PDF</button><button onclick="gen('share')">Share</button></div>`}
+function addSec(){const n=$('#sn').value.trim();if(!n)return toast('Enter a work section name');bill.secs.push({name:n,rows:[row()]});rBill()}
+const addRow=i=>{bill.secs[i].rows.push(row());rBill()};
+const delRow=(i,j)=>{const s=bill.secs[i];s.rows.splice(j,1);if(!s.rows.length)bill.secs.splice(i,1);rBill()};
+const delSec=i=>{bill.secs.splice(i,1);rBill()};
+function sumUpd(){const o=$('#sum');if(!o)return;const t=totals(bill),v=o.querySelectorAll('b'),g=o.querySelector('.gt span:last-child');v[0].textContent=sq(t.q);v[1].textContent=sq(t.s);v[2].textContent='₹'+money(t.t);g.textContent='₹'+money(t.g)}
+app.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(!bill)return;
+ if(t.type==='number'&&parseFloat(t.value)<0)t.value='';
+ if(d.k){bill[d.k]=t.value;if(d.k==='ex'||d.k==='ds')sumUpd();return}
+ if(d.f){const r=bill.secs[d.s].rows[d.r];r[d.f]=t.value;const c=calc(r);
+  $(`#sq-${d.s}-${d.r}`).textContent=sq(c.s);$(`#tt-${d.s}-${d.r}`).textContent=money(c.t);sumUpd()}});
+function mkPdf(b){const{jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),X0=15,Wd=[12,50,20,20,14,22,20,22],xs=[];let x=X0;
+ Wd.forEach(w=>{xs.push(x);x+=w});const TW=x-X0,BL=[159,197,232],YL=[255,242,204];let y=14;
+ d.setFont('times','normal');d.setLineWidth(.25);
+ if(S.logo){const m=/^data:image\/(\w+)/.exec(S.logo);try{d.addImage(S.logo,(m?m[1]:'png').toUpperCase().replace('JPG','JPEG'),X0,10,22,22)}catch(e){}}
+ d.setFontSize(28);d.text(S.name.toUpperCase(),105,22,{align:'center'});
+ d.setFontSize(9);const sub=[S.addr,S.phone&&'Ph: '+S.phone,S.gst&&'GST: '+S.gst].filter(Boolean).join('  |  ');if(sub)d.text(sub,105,28,{align:'center',maxWidth:150});
+ y=38;d.setFontSize(12);d.text('Customer : '+(b.cn||''),X0,y);if(b.cp)d.text('ph no. '+b.cp,X0+110,y);
+ d.setFontSize(9);d.text('Bill No: '+b.no+'    Date: '+dmy(b.date),X0+TW,y+5,{align:'right'});
+ if(b.ca){d.setFontSize(10);d.text('Address : '+b.ca,X0,y+5,{maxWidth:120})}
+ y+=9;
+ const cell=(i,h,txt,o={})=>{if(o.fill){d.setFillColor(...o.fill);d.rect(xs[i],y,Wd[i],h,'FD')}else d.rect(xs[i],y,Wd[i],h);
+  if(txt!==''&&txt!=null){d.setFont('times',o.b?'bold':'normal');d.setFontSize(o.fs||9);const ls=Array.isArray(txt)?txt:[txt],lh=(o.fs||9)*.42,sy=y+h/2-(ls.length-1)*lh/2+1.2;
+   ls.forEach((l,k)=>d.text(String(l),xs[i]+Wd[i]/2,sy+k*lh,{align:'center'}))}};
+ const hdr=()=>{['Sr.','Work','Meas. 1','Meas. 2','QTY','SQ ft','Rate','Total'].forEach((h,i)=>cell(i,8,h,{b:1}));y+=8};
+ const need=h=>{if(y+h>282){d.addPage();y=14;hdr()}};hdr();
+ b.secs.forEach(s=>{const nl=d.setFontSize(11).splitTextToSize(s.name,Wd[1]-4),h=Math.max(12,nl.length*5+4);need(h+13);
+  cell(0,h,'*',{fill:BL,b:1,fs:11});cell(1,h,nl,{fill:BL,b:1,fs:11});for(let i=2;i<8;i++)cell(i,h,'');y+=h;
+  s.rows.forEach((r,j)=>{const c=calc(r),it=d.setFontSize(9).splitTextToSize(r.item||'',Wd[1]-3),h2=it.length>1?5*it.length+2:8;need(h2);
+   cell(0,h2,(j+1)+'.');cell(1,h2,it);cell(2,h2,r.m1===''?'':num(r.m1)+' '+r.u1);cell(3,h2,r.m2===''?'':num(r.m2)+' '+r.u2);
+   cell(4,h2,sq(num(r.q)));cell(5,h2,sq(c.s));cell(6,h2,sq(num(r.rate)));cell(7,h2,sq(c.t));y+=h2});
+  need(5);d.setFillColor(...YL);d.rect(X0,y,TW,5,'FD');y+=5});
+ const t=totals(b),line=(l,v,bold,q,s)=>{need(9);for(let i=0;i<8;i++)cell(i,8,'');if(q!=null){cell(4,8,sq(q),{b:1});cell(5,8,sq(s),{b:1})}
+  d.setFont('times',bold?'bold':'normal');d.setFontSize(bold?11:10);d.text(l,xs[1]+Wd[1]/2,y+5.3,{align:'center'});d.text(v,xs[7]+Wd[7]-2,y+5.3,{align:'right'});y+=8};
+ line('SUBTOTAL',sq(t.t),1,t.q,t.s);if(t.ex)line('Additional Charges',sq(t.ex));if(t.ds)line('Discount','- '+sq(t.ds));line('TOTAL (Rs.)',sq(t.g),1);
+ return d}
+const fname=b=>(b.no+'_'+(b.cn||'bill')).replace(/[^\w\-]+/g,'_')+'.pdf';
+async function persist(){const b=bill;if(!totals(b).s){toast('Add at least one measurement with a size');return false}
+ b.grand=totals(b).g;await tx('bills','readwrite',s=>s.put(b));
+ const sq0=(await tx('kv','readonly',s=>s.get('seq')))||0;if(b.seq>sq0)await tx('kv','readwrite',s=>s.put(b.seq,'seq'));return true}
+async function out(b,mode){const blob=mkPdf(b).output('blob'),n=fname(b);
+ if(mode==='share'){try{const f=new File([blob],n,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:n});return}}catch(e){if(e&&e.name==='AbortError')return}
+  toast('Sharing isn’t available here. Downloading instead.')}
+ try{const dl=await claude.use('downloads');if(!dl)return toast('Downloads aren’t available in this view');await dl.save({filename:n,data:blob})}catch(e){if(!e||e.code!=='declined')toast('Could not save the PDF')}}
+async function gen(m){if(await persist())out(bill,m)}
+async function rHist(q=''){const all=((await tx('bills','readonly',s=>s.getAll()))||[]).sort((a,b)=>b.seq-a.seq);
+ const f=all.filter(b=>(b.cn+' '+b.no).toLowerCase().includes(q.toLowerCase()));
+ app.innerHTML=`<div class=top><button onclick="go('home')">←</button><b>Bill History</b><span></span></div>
+ <input id=hq placeholder="Search customer name or bill number" value="${esc(q)}" oninput="rHist(this.value).then(()=>{const e=$('#hq');e.focus();e.setSelectionRange(e.value.length,e.value.length)})">
+ ${f.map(b=>`<div class=card><div class=hi><div><b>${esc(b.no)}</b> ${esc(b.cn||'—')}<br><small>${dmy(b.date)} · ₹${money(b.grand||0)}</small></div></div>
+ <div style="display:flex;gap:6px;margin-top:8px"><button style="flex:1" onclick="openB('${esc(b.no)}')">Open</button><button style="flex:1" onclick="histOut('${esc(b.no)}','save')">PDF</button><button style="flex:1" onclick="histOut('${esc(b.no)}','share')">Share</button></div></div>`).join('')||'<p class=tiny>No bills found.</p>'}
+ <button class="big pri" onclick="startBill()">Create New Bill</button>`}
+async function openB(n){bill=await tx('bills','readonly',s=>s.get(n));go('bill')}
+async function histOut(n,m){out(await tx('bills','readonly',s=>s.get(n)),m)}
+function rSet(){app.innerHTML=`<div class=top><button onclick="go('home')">←</button><b>Business Settings</b><span></span></div><div class=card>
+ <label>Business Name</label><input data-set=name value="${esc(S.name)}"><label>Business Address</label><input data-set=addr value="${esc(S.addr)}">
+ <label>Phone Number</label><input type=tel data-set=phone value="${esc(S.phone)}"><label>GST Number (optional)</label><input data-set=gst value="${esc(S.gst)}">
+ <label>Business Logo</label><input type=file accept="image/png,image/jpeg" id=lg>${S.logo?'<img src="'+S.logo+'" alt="Logo" style="height:60px;margin-top:8px">':''}
+ <label style="margin-top:8px">Default PDF Template</label><div>Anuj Furniture bill layout (built in)</div></div>
+ <button class="big pri" onclick="saveSet()">Save Settings</button>
+ <p class=tiny>Data is stored on this device only.</p>`;
+ $('#lg').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{S.logo=r.result;toast('Logo added — tap Save Settings')};r.readAsDataURL(f)}}
+app.addEventListener('input',e=>{const k=e.target.dataset.set;if(k)S[k]=e.target.value});
+async function saveSet(){S.name=S.name.trim()||'ANUJ FURNITURE';await tx('kv','readwrite',s=>s.put(S,'settings'));toast('Settings saved');go('home')}
+(async()=>{await open();const s=await tx('kv','readonly',s=>s.get('settings'));if(s)S=Object.assign(S,s);rHome()})();
+</script></body></html>
