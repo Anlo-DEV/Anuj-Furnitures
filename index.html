@@ -1,11 +1,16 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Furniture Billing</title>
-<link rel="icon" href="data:,">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<style>
-:root{--bg:#faf9f6;--fg:#1c1c1c;--mut:#6b6b6b;--card:#fff;--bd:#e2ded6;--ac:#1f4e79;--acfg:#fff;--blue:#dbe9f6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+<!DOCTYPE html>
+<html lang="en">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
+  <title>
+   Furniture Billing
+  </title>
+  <link href="data:," rel="icon"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js">
+  </script>
+  <style>
+   :root{--bg:#faf9f6;--fg:#1c1c1c;--mut:#6b6b6b;--card:#fff;--bd:#e2ded6;--ac:#1f4e79;--acfg:#fff;--blue:#dbe9f6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16181b;--fg:#ececec;--mut:#9a9a9a;--card:#1f2226;--bd:#33373d;--ac:#7fb0e0;--acfg:#0d1b2a;--blue:#26384a;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#16181b;--fg:#ececec;--mut:#9a9a9a;--card:#1f2226;--bd:#33373d;--ac:#7fb0e0;--acfg:#0d1b2a;--blue:#26384a;color-scheme:dark}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -33,10 +38,15 @@ label{font-size:12px;color:var(--mut);display:block}
 .hi{display:flex;justify-content:space-between;gap:8px;align-items:center}.hi small{color:var(--mut)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:20px;display:none;z-index:9;max-width:90%}
 .tiny{color:var(--mut);font-size:13px}
-</style></head><body>
-<div id="app"></div><div id="toast"></div>
-<script>
-const F={mm:0.00328084,cm:0.0328084,in:0.0833333,ft:1,m:3.28084},U=Object.keys(F);
+  </style>
+ </head>
+ <body>
+  <div id="app">
+  </div>
+  <div id="toast">
+  </div>
+  <script>
+   const F={mm:0.00328084,cm:0.0328084,in:0.0833333,ft:1,m:3.28084},U=Object.keys(F);
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(v);return isFinite(n)&&n>0?n:0};
@@ -47,8 +57,8 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clea
 let idb,S={name:'ANUJ FURNITURE',addr:'',phone:'',gst:'',logo:''},bill=null;
 const open=()=>new Promise(res=>{try{const r=indexedDB.open('afbill',1);r.onupgradeneeded=()=>{r.result.createObjectStore('bills',{keyPath:'no'});r.result.createObjectStore('kv')};r.onsuccess=()=>{idb=r.result;res()};r.onerror=()=>res()}catch(e){res()}});
 const tx=(st,m,fn)=>new Promise(res=>{if(!idb)return res();try{const q=fn(idb.transaction(st,m).objectStore(st));q.onsuccess=()=>res(q.result);q.onerror=()=>res()}catch(e){res()}});
-const newBill=async()=>{const n=((await tx('kv','readonly',s=>s.get('seq')))||0)+1;const d=new Date();
- return{no:'B-'+String(n).padStart(4,'0'),seq:n,date:d.toISOString().slice(0,10),cn:'',cp:'',ca:'',secs:[],ex:'',ds:''}};
+const newBill=async()=>{const n=((await tx('kv','readonly',s=>s.get('seq')))||0)+1;await tx('kv','readwrite',s=>s.put(n,'seq'));const d=new Date();
+ return{no:'B-'+String(n).padStart(4,'0'),seq:n,date:[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),cn:'',cp:'',ca:'',secs:[],ex:'',ds:''}};
 const row=()=>({item:'',u1:'ft',m1:'',u2:'ft',m2:'',q:'1',rate:''});
 const dmy=iso=>iso.split('-').reverse().join('/');
 function totals(b){let q=0,s=0,t=0;b.secs.forEach(x=>x.rows.forEach(r=>{const c=calc(r);q+=c.s?num(r.q):0;s+=c.s;t+=c.t}));
@@ -88,11 +98,13 @@ const addRow=i=>{bill.secs[i].rows.push(row());rBill()};
 const delRow=(i,j)=>{const s=bill.secs[i];s.rows.splice(j,1);if(!s.rows.length)bill.secs.splice(i,1);rBill()};
 const delSec=i=>{bill.secs.splice(i,1);rBill()};
 function sumUpd(){const o=$('#sum');if(!o)return;const t=totals(bill),v=o.querySelectorAll('b'),g=o.querySelector('.gt span:last-child');v[0].textContent=sq(t.q);v[1].textContent=sq(t.s);v[2].textContent='₹'+money(t.t);g.textContent='₹'+money(t.g)}
-app.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(!bill)return;
+function handleBillEdit(e){const t=e.target,d=t.dataset;if(!bill)return;
  if(t.type==='number'&&parseFloat(t.value)<0)t.value='';
  if(d.k){bill[d.k]=t.value;if(d.k==='ex'||d.k==='ds')sumUpd();return}
  if(d.f){const r=bill.secs[d.s].rows[d.r];r[d.f]=t.value;const c=calc(r);
-  $(`#sq-${d.s}-${d.r}`).textContent=sq(c.s);$(`#tt-${d.s}-${d.r}`).textContent=money(c.t);sumUpd()}});
+  $(`#sq-${d.s}-${d.r}`).textContent=sq(c.s);$(`#tt-${d.s}-${d.r}`).textContent=money(c.t);sumUpd()}}
+app.addEventListener('input',handleBillEdit);
+app.addEventListener('change',handleBillEdit);
 function mkPdf(b){const{jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),X0=15,Wd=[12,50,20,20,14,22,20,22],xs=[];let x=X0;
  Wd.forEach(w=>{xs.push(x);x+=w});const TW=x-X0,BL=[159,197,232],YL=[255,242,204];let y=14;
  d.setFont('times','normal');d.setLineWidth(.25);
@@ -122,10 +134,19 @@ const fname=b=>(b.no+'_'+(b.cn||'bill')).replace(/[^\w\-]+/g,'_')+'.pdf';
 async function persist(){const b=bill;if(!totals(b).s){toast('Add at least one measurement with a size');return false}
  b.grand=totals(b).g;await tx('bills','readwrite',s=>s.put(b));
  const sq0=(await tx('kv','readonly',s=>s.get('seq')))||0;if(b.seq>sq0)await tx('kv','readwrite',s=>s.put(b.seq,'seq'));return true}
-async function out(b,mode){const blob=mkPdf(b).output('blob'),n=fname(b);
- if(mode==='share'){try{const f=new File([blob],n,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:n});return}}catch(e){if(e&&e.name==='AbortError')return}
-  toast('Sharing isn’t available here. Downloading instead.')}
- try{const dl=await claude.use('downloads');if(!dl)return toast('Downloads aren’t available in this view');await dl.save({filename:n,data:blob})}catch(e){if(!e||e.code!=='declined')toast('Could not save the PDF')}}
+async function out(b,mode){
+ if(!b)return toast('Bill could not be loaded');
+ const blob=mkPdf(b).output('blob'),n=fname(b);
+ if(mode==='share'&&navigator.share){
+  try{const f=new File([blob],n,{type:'application/pdf'});
+   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:n});return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  toast('File sharing is unavailable here. Downloading instead.');
+ }
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=n;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 async function gen(m){if(await persist())out(bill,m)}
 async function rHist(q=''){const all=((await tx('bills','readonly',s=>s.getAll()))||[]).sort((a,b)=>b.seq-a.seq);
  const f=all.filter(b=>(b.cn+' '+b.no).toLowerCase().includes(q.toLowerCase()));
@@ -134,8 +155,8 @@ async function rHist(q=''){const all=((await tx('bills','readonly',s=>s.getAll()
  ${f.map(b=>`<div class=card><div class=hi><div><b>${esc(b.no)}</b> ${esc(b.cn||'—')}<br><small>${dmy(b.date)} · ₹${money(b.grand||0)}</small></div></div>
  <div style="display:flex;gap:6px;margin-top:8px"><button style="flex:1" onclick="openB('${esc(b.no)}')">Open</button><button style="flex:1" onclick="histOut('${esc(b.no)}','save')">PDF</button><button style="flex:1" onclick="histOut('${esc(b.no)}','share')">Share</button></div></div>`).join('')||'<p class=tiny>No bills found.</p>'}
  <button class="big pri" onclick="startBill()">Create New Bill</button>`}
-async function openB(n){bill=await tx('bills','readonly',s=>s.get(n));go('bill')}
-async function histOut(n,m){out(await tx('bills','readonly',s=>s.get(n)),m)}
+async function openB(n){bill=await tx('bills','readonly',s=>s.get(n));if(!bill)return toast('Bill not found');go('bill')}
+async function histOut(n,m){const b=await tx('bills','readonly',s=>s.get(n));if(!b)return toast('Bill not found');out(b,m)}
 function rSet(){app.innerHTML=`<div class=top><button onclick="go('home')">←</button><b>Business Settings</b><span></span></div><div class=card>
  <label>Business Name</label><input data-set=name value="${esc(S.name)}"><label>Business Address</label><input data-set=addr value="${esc(S.addr)}">
  <label>Phone Number</label><input type=tel data-set=phone value="${esc(S.phone)}"><label>GST Number (optional)</label><input data-set=gst value="${esc(S.gst)}">
@@ -147,4 +168,6 @@ function rSet(){app.innerHTML=`<div class=top><button onclick="go('home')">←</
 app.addEventListener('input',e=>{const k=e.target.dataset.set;if(k)S[k]=e.target.value});
 async function saveSet(){S.name=S.name.trim()||'ANUJ FURNITURE';await tx('kv','readwrite',s=>s.put(S,'settings'));toast('Settings saved');go('home')}
 (async()=>{await open();const s=await tx('kv','readonly',s=>s.get('settings'));if(s)S=Object.assign(S,s);rHome()})();
-</script></body></html>
+  </script>
+ </body>
+</html>
